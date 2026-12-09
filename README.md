@@ -123,7 +123,9 @@ TCP仕様の参考：[RFC 9293（MSS）](https://www.rfc-editor.org/rfc/rfc9293.
 
 ## ソースからのビルド
 
-開発時に必要なもの：Node.js 22以上、Python 3（標準ライブラリのみ）、tshark。検証したtsharkは4.6.7です。
+開発時に必要なもの：Node.js 22以上、Python 3（標準ライブラリのみ）、tshark。
+
+ビルドと全テストはTShark 4.6.7で確認しました。ICMPのテストは、4.6.7で `icmp.data` フィールドがない状態を再現して確認しています。TShark 4.2.2を使ったビルドとテストは未確認です。
 
 ```sh
 npm run build

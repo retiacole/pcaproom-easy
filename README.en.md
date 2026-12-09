@@ -101,7 +101,9 @@ Questions, unclear instructions, and suggestions are welcome in Japanese or Engl
 
 ## Build and verify
 
-Development requires Node.js 22+, Python 3 (standard library), and tshark. The tested tshark version is 4.6.7.
+Development requires Node.js 22+, Python 3 (standard library), and tshark.
+
+The build and full test suite were verified with TShark 4.6.7. The ICMP test was also verified by simulating the absence of the `icmp.data` field on 4.6.7. Builds and tests with TShark 4.2.2 have not been verified.
 
 ```sh
 npm run build
