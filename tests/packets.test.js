@@ -322,12 +322,37 @@ test('multicast MACs, router NA flags, ARP fallback, echo payload and sender cap
   assert.equal(first(c,2,'eth.dst'),'01:00:5e:7f:ff:fa');
   assert.equal(first(c,3,'icmpv6.nd.na.flag'),0xe0000000);
   assert.equal(first(c,4,'data.len'),32);
-  assert.equal(Buffer.from(first(c,4,'icmp.data'),'hex').toString(),'abcdefghijklmnopqrstuvwabcdefghi');
+  const echo = c.packets[3];
+  const header = echo.layers.find(l => l.name === 'icmp').fields.find(f => f.key === 'icmp.type');
+  // ICMP echo has an eight-byte header. The byte check also works before tshark 4.6 exposed icmp.data.
+  assert.equal(Buffer.from(echo.rawHex, 'hex').subarray(header.offset + 8).toString(),
+    'abcdefghijklmnopqrstuvwabcdefghi');
   assert.equal(first(c,5,'eth.dst'),first(c,5,'arp.dst.hw_mac'));
   assert.equal(first(c,6,'eth.dst'),first(c,6,'arp.dst.hw_mac'));
   assert.equal(c.packets[6].length,54);
   assert.equal(c.packets[7].length,60);
   assert.throws(()=>frameBytes({type:'arp',op:2}),/requires hwdst or dmac/);
+});
+
+test('TLS interpretation needs evidence for both the absent SNI and the destination', () => {
+  const {captures, lessons} = require('../content/applications');
+  const lesson = lessons.find(item => item.id === 'app-tls-03');
+  const task = lesson.tasks.find(item => item.id === 'interpret');
+  const cap = buildCapture(captures.find(item => item.id === lesson.captureId));
+  const extensions = {frame: 9, field: 'tls.handshake.extensions_length'};
+  const destination = {frame: 9, field: 'ip.dst'};
+  const handshake = {frame: 9, field: 'tls.handshake.type'};
+
+  healthy(cap);
+  assert.equal(first(cap, 4, 'tls.handshake.extensions_server_name'), 'known.test');
+  assert.equal(first(cap, 9, 'tls.handshake.type'), 1);
+  assert.equal(first(cap, 9, 'tls.handshake.extensions_length'), 0);
+  assert.equal(first(cap, 9, 'tls.handshake.extensions_server_name'), undefined);
+  assert.equal(first(cap, 9, 'ip.dst'), '198.51.100.83');
+  for (const evidence of [[extensions], [destination], [handshake]]) {
+    assert.equal(E.gradeTask(task, {answer: 'limited', evidence}, cap).correct, false);
+  }
+  assert.equal(E.gradeTask(task, {answer: 'limited', evidence: [extensions, destination]}, cap).correct, true);
 });
 
 test('decoded absolute/delta timestamps come from PCAP, and builds are identical across host timezones/locales', () => {

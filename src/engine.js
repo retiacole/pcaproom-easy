@@ -137,7 +137,12 @@
    // A stored flag still needs a valid completed answer snapshot on import.
    const proof=from.proof&&typeof from.proof==='object'?from.proof:{answers:state.answers,filter:state.filter};
    const proofFilter=typeof proof.filter==='string'?proof.filter.slice(0,2000):'';
-   const proofValid=from.complete===true&&lesson.tasks.every(t=>gradeTask(t,proof.answers?.[t.id],capture,proofFilter).correct);
+   const proofValid=from.complete===true&&lesson.tasks.every(t=>{
+    const entry=proof.answers?.[t.id];
+    if(gradeTask(t,entry,capture,proofFilter).correct)return true;
+    // An earlier evidence requirement can validate an earned flag, never a new answer.
+    return Boolean(t.legacyEvidence?.length&&gradeTask({...t,evidence:t.legacyEvidence,evidenceMode:'all'},entry,capture,proofFilter).correct);
+   });
    state.complete=proofValid;
    if(proofValid)state.proof={filter:proofFilter,answers:Object.fromEntries(lesson.tasks.map(t=>{const p=proof.answers[t.id];return [t.id,{answer:Array.isArray(p.answer)?p.answer.slice(0,100):String(p.answer??'').slice(0,2000),evidence:(Array.isArray(p.evidence)?p.evidence:[]).map(e=>({frame:e.frame,field:e.field})).slice(0,30)}];}))};
    state.completedAt=state.complete&&typeof from.completedAt==='string'?from.completedAt:null;
@@ -155,7 +160,7 @@
    const cap=caps.get(lesson.captureId);if(!cap){errors.push(`Missing capture ${lesson.id}`);continue;}
    if(!lesson.tasks?.length)errors.push(`No tasks ${lesson.id}`);
    for(const t of lesson.tasks){
-    for(const e of t.evidence||[])if(!cap.packets.some(p=>p.number===e.frame&&fieldValues(p,e.field).length))errors.push(`Missing evidence ${lesson.id}/${t.id}: ${e.frame} ${e.field}`);
+    for(const e of [...(t.evidence||[]),...(t.legacyEvidence||[])])if(!cap.packets.some(p=>p.number===e.frame&&fieldValues(p,e.field).length))errors.push(`Missing evidence ${lesson.id}/${t.id}: ${e.frame} ${e.field}`);
     if(['packets','order','filter'].includes(t.kind)&&(!Array.isArray(t.answer)||t.answer.some(n=>!cap.packets.some(p=>p.number===n))))errors.push(`Invalid packet answer ${lesson.id}/${t.id}`);
     if(t.kind==='choice'&&!t.options.some(o=>o.value===t.answer))errors.push(`Invalid choice ${lesson.id}/${t.id}`);
    }

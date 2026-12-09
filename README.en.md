@@ -55,6 +55,8 @@ Progress uses `pcaproom-easy.progress.v1`; language uses the separate key `pcapr
 
 There are 18 chapters with three lessons each. Guided exercises lead into practice and independent work. Every lesson includes three hints and an answer explanation. Each completed lesson earns one flag and 100 points: **54 flags and 5,400 points** total. There is no time limit and no penalty for mistakes or hints. Reading an explanation alone does not award a flag. Earned flags remain when you edit answers during review.
 
+Dedicated exercises on diagnosing TCP retransmissions and duplicate ACKs or interpreting TLS ServerHello and certificates are outside the course scope.
+
 ## Added in v0.4
 
 Three lessons and six questions reuse the 284-packet capture with small access/audit log references: isolate the exchange, correlate UTC/JST and observation ranges using several fields, then hand off facts and open questions. Document row IDs are distinct from packet numbers, and the server request_id is not assumed to exist in the PCAP. No other room or shared progress is required.

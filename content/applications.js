@@ -99,8 +99,8 @@ function dhcp(message, { xid = 0x12345678, mac = clientMac, ip = '10.20.0.42', s
     ...(message === 3 ? { requested: ip, server: serverIp } : {}) };
 }
 function dora(options = {}) { return [1, 2, 3, 5].map(message => dhcp(message, options)); }
-function hello({ src = client, dst = '198.51.100.80', sport = 51443, cs = 2000, ss = 10000, name = 'secure.test' } = {}) {
-  const record = { type: 'tls', src, dst, sport, dport: 443, flags: 'PA', seq: cs + 1, ack: ss + 1, tlsKind: 'clientHello', serverName: name };
+function hello({ src = client, dst = '198.51.100.80', sport = 51443, cs = 2000, ss = 10000, name = 'secure.test', signatureAlgorithms = true } = {}) {
+  const record = { type: 'tls', src, dst, sport, dport: 443, flags: 'PA', seq: cs + 1, ack: ss + 1, tlsKind: 'clientHello', serverName: name, signatureAlgorithms };
   return [...handshake(src, dst, sport, 443, cs, ss), record, tcp(dst, src, 443, sport, 'A', ss + 1, cs + 1 + transportPayload(record).length)];
 }
 
@@ -367,16 +367,17 @@ add('app-dhcp-01', 'app-dhcp', 'DORAで設定を受け取る', 'guided',
 }
 {
   const withName = hello({ dst: '198.51.100.82', sport: 51643, cs: 8000, ss: 28000, name: 'known.test' });
-  const withoutName = hello({ dst: '198.51.100.83', sport: 51644, cs: 10000, ss: 30000, name: '' });
+  const withoutName = hello({ dst: '198.51.100.83', sport: 51644, cs: 10000, ss: 30000, name: '', signatureAlgorithms: false });
   add('app-tls-03', 'app-tls', '名前が見えない通信もある', 'challenge',
     '2つのClientHelloを比較します。一方にはSNIがあり、もう一方にはありません。拡張がない場合も、宛先IPなど実際に観測できる情報で整理しましょう。',
     'SNIが記録されたパケットを選び、もう一方の通信で確認できる宛先IPを答えてください。',
-    ['ClientHelloはNo.4とNo.9です。TLSの拡張一覧を比較します。', 'No.4にはserver_name=known.testがあります。No.9にはserver_name拡張がありません。', 'SNIを選ぶのはNo.4だけです。No.9のIPv4 Destinationは198.51.100.83で、名前を推測する必要はありません。'],
-    'No.4にはknown.testというSNIがあり、No.9にはSNIがありません。後者でも宛先IP=198.51.100.83は確認できます。SNIの不在だけで異常と判断したり、IPからホスト名を一意に決めたりはできません。実際の通信では取得範囲や暗号化の仕組みも、名前の見え方に影響します。',
+    ['ClientHelloはNo.4とNo.9です。TLSの拡張を比較します。', 'No.4にはserver_name=known.testがあります。No.9のExtensions Lengthは0で、拡張がありません。', 'No.9のExtensions LengthとIPv4 Destination Addressを根拠に選びます。宛先は198.51.100.83です。'],
+    'No.4にはknown.testというSNIがあります。No.9はExtensions Lengthが0なので、SNIを含む拡張がなく、宛先IPは198.51.100.83です。拡張がある場合は、その一覧にserver_nameが含まれるかを確認します。SNIの不在だけで異常と判断したり、IPからホスト名を一意に決めたりはできません。',
     [...withName, ...withoutName],
     [selectTask('visible-name', 'SNIのServer Nameフィールドが実際にあるパケットを選んでください。', [4], 'No.4にはserver_name拡張があります。No.9のClientHelloにはありません。'),
       textTask('nameless-ip', 'SNIのないClientHelloの宛先IPv4アドレスは？', '198.51.100.83', 9, 'ip.dst', '名前が見えなくても、No.9のIPv4ヘッダーは確認できます。', 'ip'),
-      choiceTask('interpret', 'No.9について適切な説明は？', 'limited', [opt('limited', 'このClientHelloにはSNIがなく、宛先IPは198.51.100.83である'), opt('same-name', 'このClientHelloにはknown.testのSNIがあり、宛先IPは198.51.100.83である'), opt('invalid', 'このClientHelloにはSNIがなく、宛先IPは198.51.100.82である')], [ev(9, 'tls.handshake.type')], 'No.9のClientHelloを開いて拡張一覧と宛先IPを確認します。known.testと198.51.100.82は別接続のNo.4の情報です。')],
+      { ...choiceTask('interpret', 'No.9について適切な説明は？', 'limited', [opt('limited', 'このClientHelloにはSNIがなく、宛先IPは198.51.100.83である'), opt('same-name', 'このClientHelloにはknown.testのSNIがあり、宛先IPは198.51.100.83である'), opt('invalid', 'このClientHelloにはSNIがなく、宛先IPは198.51.100.82である')], [ev(9, 'tls.handshake.extensions_length'), ev(9, 'ip.dst')], 'No.9はExtensions Lengthが0で、IPv4 Destination Addressが198.51.100.83です。それぞれを根拠に選びます。', 'all'),
+        legacyEvidence: [ev(9, 'tls.handshake.type')] }],
     'SNIありとSNIなしの2つの有効な教材用ClientHello。ECHの暗号化自体を実装するものではない。');
 }
 

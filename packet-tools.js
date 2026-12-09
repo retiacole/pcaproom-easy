@@ -156,7 +156,9 @@ function tlsMessage(s) {
       extensions.push(cat(u16(0), u16(data.length), data));
     }
     // TLS 1.2 + RSA cipher keeps the demonstrative hello valid without fake key exchange.
-    extensions.push(cat(u16(13), u16(6), u16(4), Buffer.from([4, 1, 5, 1])));
+    if (s.signatureAlgorithms !== false) {
+      extensions.push(cat(u16(13), u16(6), u16(4), Buffer.from([4, 1, 5, 1])));
+    }
     const ext = cat(...extensions);
     body = cat(Buffer.from([3, 3]), random, Buffer.from([0]), u16(2), u16(0x002f), Buffer.from([1, 0]), u16(ext.length), ext);
   } else if (s.tlsKind === 'serverHello') {
